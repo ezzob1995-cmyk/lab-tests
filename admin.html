@@ -158,6 +158,19 @@ table.grid{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .ghead h2{margin:0;font-size:17px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .kchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;color:#475569}
 .kchip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;padding:14px;align-items:start}
+.lcard{background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;transition:box-shadow .15s,border-color .15s}
+.lcard.drop-on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(21,94,138,.18)}
+.lcard .lhead{display:flex;align-items:center;gap:6px;padding:10px 12px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.lcard .lhead h3{margin:0;font-size:14px;font-weight:900;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcard .lbody{max-height:380px;overflow:auto}
+.lcard .lfoot{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);background:#fbfcfd}
+.lcard.nolab .lhead{background:#fff7ed}
+.lcard .lrow{padding:6px 12px}
+.lcard .lrow[draggable=true]{cursor:grab}
+.lcard .lrow .acts{display:flex;gap:2px;opacity:.55}
+.lcard .lrow:hover .acts{opacity:1}
+.lcard .lempty{padding:22px 12px;text-align:center;color:var(--muted);font-weight:700;font-size:12px}
 .gempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-weight:700;text-align:center;padding:30px}
 @media(max-width:1100px){.glayout{grid-template-columns:1fr}.gcol{height:auto;min-height:0}.gcol .scroll{max-height:440px}}
 .thumb{width:100%;height:170px;border-radius:10px;background:#f1f5f9;border:1px solid #eef2f6;object-fit:contain}
@@ -236,8 +249,10 @@ table.grid{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 <main class="wrap">
   <nav class="tabs" role="tablist">
     <button class="tab active" data-tab="tests" onclick="switchTab('tests')"><span class="dirty"></span>בדיקות <span class="badge" id="cnt-tests">0</span></button>
+    <button class="tab" data-tab="labs" onclick="switchTab('labs')"><span class="dirty"></span>לפי מעבדה <span class="badge" id="cnt-labs">0</span></button>
     <button class="tab" data-tab="groups" onclick="switchTab('groups')"><span class="dirty"></span>רוטינות וקבוצות <span class="badge" id="cnt-groups">0</span></button>
     <button class="tab" data-tab="notes" onclick="switchTab('notes')"><span class="dirty"></span>הערות <span class="badge" id="cnt-notes">0</span></button>
+    <button class="tab" data-tab="depts" onclick="switchTab('depts')"><span class="dirty"></span>מחלקות <span class="badge" id="cnt-depts">0</span></button>
     <button class="tab" data-tab="messages" onclick="switchTab('messages')"><span class="dirty"></span>הודעות חשובות <span class="badge" id="cnt-messages">0</span></button>
     <button class="tab" data-tab="final" onclick="switchTab('final')"><span class="dirty"></span>מסך סיום <span class="badge" id="cnt-final">0</span></button>
   </nav>
@@ -398,16 +413,55 @@ const TUBE_COLORS = [
 ];
 const COLOR_HEX = Object.fromEntries(TUBE_COLORS.map(c=>[c[0],c[2]]));
 const COLOR_HE = Object.fromEntries(TUBE_COLORS.map(c=>[c[0],c[1]]));
-// מפה מקוצרת של זיהוי צבעים (כמו ב-index.html) כדי להתריע על צבע שהמערכת לא תזהה
-const COLOR_MAP = {lavender:'lavender',purple:'lavender',violet:'lavender',lilac:'lavender',green:'green',yellow:'yellow',gold:'yellow',blue:'blue',navy:'blue',turquoise:'blue',cyan:'blue',red:'red',crimson:'red',maroon:'red',grey:'grey',gray:'grey',silver:'grey',black:'black',orange:'orange',pink:'pink',rose:'pink',magenta:'pink',brown:'brown',tan:'brown',beige:'brown',white:'white',ivory:'white',cream:'white',pu:'lavender',lav:'lavender',gn:'green',grn:'green',yl:'yellow',bl:'blue',rd:'red',gy:'grey',gr:'grey',bk:'black',or:'orange',pk:'pink',br:'brown','סגול':'lavender','סגולה':'lavender','ירוק':'green','ירוקה':'green','צהוב':'yellow','צהובה':'yellow','כחול':'blue','כחולה':'blue','תכלת':'blue','אדום':'red','אדומה':'red','אפור':'grey','אפורה':'grey','שחור':'black','שחורה':'black','כתום':'orange','כתומה':'orange','ורוד':'pink','ורודה':'pink','חום':'brown','חומה':'brown','לבן':'white','לבנה':'white'};
+// מפת זיהוי הצבעים – מועתקת מ-index.html כדי להתריע על צבע שהמערכת לא תזהה
+const COLOR_MAP = {
+  // english - full words
+  'lavender': 'lavender', 'purple': 'lavender', 'violet': 'lavender', 'lilac': 'lavender', 'mauve': 'lavender',
+  'green': 'green', 'lightgreen': 'green', 'darkgreen': 'green',
+  'yellow': 'yellow', 'gold': 'yellow', 'golden': 'yellow',
+  'blue': 'blue', 'lightblue': 'blue', 'skyblue': 'blue', 'royalblue': 'blue', 'darkblue': 'blue', 'navy': 'blue', 'turquoise': 'blue', 'cyan': 'blue',
+  'red': 'red', 'crimson': 'red', 'maroon': 'red',
+  'grey': 'grey', 'gray': 'grey', 'silver': 'grey', 'lightgrey': 'grey', 'lightgray': 'grey',
+  'black': 'black',
+  'orange': 'orange',
+  'pink': 'pink', 'rose': 'pink', 'magenta': 'pink',
+  'brown': 'brown', 'tan': 'brown', 'beige': 'brown',
+  'white': 'white', 'whitish': 'white', 'ivory': 'white', 'cream': 'white',
+  // english - short/abbreviated codes (נפוץ בתעשיית מבחנות דם)
+  'pu': 'lavender', 'lav': 'lavender', 'purp': 'lavender',
+  'gn': 'green', 'grn': 'green',
+  'yl': 'yellow', 'ylw': 'yellow', 'yel': 'yellow',
+  'bl': 'blue', 'lt blue': 'blue', 'ltblue': 'blue',
+  'rd': 'red',
+  'gy': 'grey', 'gr': 'grey',
+  'bk': 'black', 'blk': 'black',
+  'or': 'orange', 'org': 'orange',
+  'pk': 'pink',
+  'br': 'brown', 'brn': 'brown',
+  // hebrew - כל הצורות: זכר/נקבה/רבים/סמיכות/כתיב חסר
+  'סגול': 'lavender', 'סגולה': 'lavender', 'סגולי': 'lavender', 'סגולות': 'lavender', 'סגולים': 'lavender', 'סגלגל': 'lavender', 'לילך': 'lavender', 'לבנדר': 'lavender',
+  'ירוק': 'green', 'ירוקה': 'green', 'ירוקות': 'green', 'ירוקים': 'green', 'ירקרק': 'green',
+  'צהוב': 'yellow', 'צהובה': 'yellow', 'צהובות': 'yellow', 'צהובים': 'yellow', 'זהב': 'yellow', 'זהוב': 'yellow', 'זהובה': 'yellow',
+  'כחול': 'blue', 'כחולה': 'blue', 'כחולות': 'blue', 'כחולים': 'blue', 'כחלחל': 'blue', 'תכלת': 'blue', 'תכול': 'blue', 'תכולה': 'blue', 'כחול כהה': 'blue', 'כחול בהיר': 'blue', 'כחולכהה': 'blue', 'כחולבהיר': 'blue',
+  'אדום': 'red', 'אדומה': 'red', 'אדומות': 'red', 'אדומים': 'red', 'אדמדם': 'red', 'בורדו': 'red',
+  'אפור': 'grey', 'אפורה': 'grey', 'אפורות': 'grey', 'אפורים': 'grey', 'אפור בהיר': 'grey', 'אפורבהיר': 'grey', 'כסוף': 'grey', 'כסופה': 'grey',
+  'שחור': 'black', 'שחורה': 'black', 'שחורות': 'black', 'שחורים': 'black',
+  'כתום': 'orange', 'כתומה': 'orange', 'כתומות': 'orange', 'כתומים': 'orange',
+  'ורוד': 'pink', 'ורודה': 'pink', 'ורודות': 'pink', 'ורודים': 'pink',
+  'חום': 'brown', 'חומה': 'brown', 'חומות': 'brown', 'חומים': 'brown', 'בז': 'brown', 'בז\'': 'brown',
+  'לבן': 'white', 'לבנה': 'white', 'לבנות': 'white', 'לבנים': 'white'
+};
 
 const DEFAULT_HEADERS = {
   tests: ['שם בדיקה','קופת חולים','קוד בדיקה','test type','תמונה בגט הב','בדיקות רוטינה','תיאור','הוראות מיוחדות','סוג המבחנה','צבע מבחנה','מעבדה','כלל מבחנה','כמות מבחנות','tube_group','סדר הדפסה'],
   messages: ['נושא הודעה','תוכן הודעה','לפרסום?'],
   final: ['כותרת','שם קובץ תמונה','תאריך','פעיל'],
-  colors: ['סוג','שם','צבע']
+  colors: ['סוג','שם','צבע'],
+  depts: ['קמפוס','מחלקה','רוטינות']
 };
-const FILE_LABELS = { tests:'בדיקות', messages:'הודעות חשובות', final:'מסך סיום', colors:'צבעי רוטינות' };
+// ברירת המחדל כשאין עדיין data/departments.csv (זהה לרשימה שהייתה בקוד של index.html)
+const DEFAULT_DEPTS = {'כפר שאול':['א','ב','ג','ד','ה','ו','סוטריה'],'איתנים':['א','נשים','המשך','משפטית','ילדים ונוער','ילדים אוטסטים']};
+const FILE_LABELS = { tests:'בדיקות', messages:'הודעות חשובות', final:'מסך סיום', colors:'צבעי רוטינות', depts:'מחלקות' };
 
 // הגדרת שדות הטופס לכל עמודה (עמודות לא מוכרות יוצגו כ"שדות נוספים")
 const FIELD_DEFS = {
@@ -433,6 +487,11 @@ const FIELD_DEFS = {
     'תוכן הודעה': {sec:'הודעה', type:'textarea', span:2, rows:12, hint:'ירידות שורה נשמרות ומוצגות כמו שהן במסך הבית'},
     'לפרסום?':    {sec:'הודעה', type:'select', options:[['כן','כן – מוצג במסך הבית'],['לא','לא – מוסתר']]}
   },
+  depts: {
+    'קמפוס':   {sec:'מחלקה', type:'list', req:true},
+    'מחלקה':   {sec:'מחלקה', type:'text', req:true, hint:'השם כפי שיופיע בבחירת המחלקה באתר'},
+    'רוטינות': {sec:'רוטינות המחלקה', label:'רוטינות שיוצגו למחלקה', type:'multi', span:2, src:['tests','בדיקות רוטינה'], hint:'בחר רק את הרוטינות של המחלקה. אם תשאיר ריק – המחלקה תראה את כל הרוטינות.'}
+  },
   final: {
     'כותרת':          {sec:'מסך סיום', type:'text', span:2},
     'שם קובץ תמונה':  {sec:'מסך סיום', type:'image', span:2},
@@ -447,13 +506,14 @@ const FIELD_DEFS = {
 const CFG_KEY = 'labtests_admin_cfg_v1';
 let cfg = {
   owner:'bdikotdm-pixel', repo:'2026', branch:'main', token:'', imagesDir:'images',
-  paths:{ tests:'data/tests.csv', messages:'data/messages.csv', final:'data/final-slide.csv', colors:'data/group-colors.csv' }
+  paths:{ tests:'data/tests.csv', messages:'data/messages.csv', final:'data/final-slide.csv', colors:'data/group-colors.csv', depts:'data/departments.csv' }
 };
 const files = {
   tests:   { headers:[], rows:[], deleted:0, sha:null, source:'', loaded:false },
   messages:{ headers:[], rows:[], deleted:0, sha:null, source:'', loaded:false },
   final:   { headers:[], rows:[], deleted:0, sha:null, source:'', loaded:false },
-  colors:  { headers:[], rows:[], deleted:0, sha:null, source:'', loaded:false }  // צבעי כפתורי רוטינה / סוג בדיקה
+  colors:  { headers:[], rows:[], deleted:0, sha:null, source:'', loaded:false },  // צבעי כפתורי רוטינה / סוג בדיקה
+  depts:   { headers:[], rows:[], deleted:0, sha:null, source:'', loaded:false }   // מחלקות + הרוטינות של כל מחלקה
 };
 let ui = { tab:'tests', loading:true, q:'', kupa:'', lab:'', color:'', group:'', onlyIssues:false, onlyChanged:false, sort:{col:'סדר הדפסה', dir:1} };
 let imageList = [];
@@ -496,7 +556,7 @@ const MULTI_COLS = ['בדיקות רוטינה','test type'];
 const NOTES_COL = 'הוראות מיוחדות';
 const splitNotes = v => String(v ?? '').split(/\r?\n+/).map(x=>x.trim()).filter(Boolean);
 const joinNotes = arr => arr.join('\n');
-const isMulti = (file, name) => file==='tests' && MULTI_COLS.includes(norm(name));
+const isMulti = (file, name) => (file==='tests' && MULTI_COLS.includes(norm(name))) || (file==='depts' && norm(name)==='רוטינות');
 const splitMulti = v => norm(v).split(/\s*[;|,\n]\s*/).map(norm).filter(Boolean);
 const joinMulti = arr => arr.join(', ');
 
@@ -556,6 +616,7 @@ function loadIntoFile(key, text, source, sha=null){
 function detectFileKey(headers){
   const H = headers.map(norm);
   if (H.includes('שם בדיקה')) return 'tests';
+  if (H.includes('קמפוס') && H.includes('מחלקה')) return 'depts';
   if (H.includes('נושא הודעה') || H.includes('תוכן הודעה')) return 'messages';
   if (H.includes('צבע') && H.includes('שם') && H.includes('סוג')) return 'colors';
   if (H.includes('שם קובץ תמונה') || (H.includes('כותרת') && H.includes('פעיל'))) return 'final';
@@ -637,6 +698,12 @@ async function loadAll(){
     } catch(e){ /* יטופל במסך בחירת קבצים */ }
   }
   if (!files.colors.loaded) loadIntoFile('colors', '', 'חדש'); // הקובץ נוצר בשמירה הראשונה
+  if (!files.depts.loaded || (!files.depts.rows.length && files.depts.source.startsWith('חדש'))){
+    // אין עדיין קובץ מחלקות – מתחילים מהרשימה שהייתה בקוד; ייווצר בשמירה הראשונה
+    const keepSha = files.depts.sha;
+    loadIntoFile('depts', 'קמפוס,מחלקה,רוטינות\n' + Object.entries(DEFAULT_DEPTS).flatMap(([c,ds])=>ds.map(d=>`${c},${d},`)).join('\n'), 'חדש (לא קיים בריפו)', keepSha);
+    files.depts.rows.forEach(r=>r.orig=null);
+  }
   ui.loading = false;
   errors.forEach(m => toast(m, 'err'));
   refreshImages();
@@ -718,8 +785,8 @@ function switchTab(t){
   if (t==='groups' && ui.gKind==='n'){ ui.gKind = ui.gPrevKind || 'r'; ui.gSel=''; ui.gChecked.clear(); }
   ui.tab = t; render();
 }
-const fileOf = t => (t==='groups' || t==='notes') ? 'tests' : t;
-const keysOf = t => t==='groups' ? ['tests','colors'] : t==='notes' ? ['tests'] : [t];
+const fileOf = t => (t==='groups' || t==='notes' || t==='labs') ? 'tests' : t;
+const keysOf = t => t==='groups' ? ['tests','colors'] : (t==='notes' || t==='labs') ? ['tests'] : [t];
 function tabStats(t){
   const st = {add:0, edit:0, del:0, dirty:false};
   keysOf(t).forEach(k=>{ if (!files[k].loaded) return; const x = fileStats(k); st.add+=x.add; st.edit+=x.edit; st.del+=x.del; st.dirty = st.dirty || x.dirty; });
@@ -745,6 +812,7 @@ function renderInner(){
     b.classList.toggle('has-dirty', tabStats(k).dirty);
     $('cnt-'+k).textContent = k==='groups' ? (gList('r').length + gList('t').length + gList('g').length)
       : k==='notes' ? gList('n').length
+      : k==='labs' ? labNames().length
       : files[k].rows.length;
   });
   const pill = $('connPill');
@@ -775,8 +843,10 @@ function renderInner(){
   }
   renderSaveBar();
   if (ui.tab==='tests') renderTests();
+  else if (ui.tab==='labs') renderLabs();
   else if (ui.tab==='groups' || ui.tab==='notes') renderGroups();
   else if (ui.tab==='messages') renderMessages();
+  else if (ui.tab==='depts') renderDepts();
   else renderFinal();
 }
 function startEmpty(key){ loadIntoFile(key, '', 'חדש'); render(); }
@@ -1321,6 +1391,170 @@ function createGroup(){
   render();
 }
 
+
+/* ============================================================
+   תצוגה לפי מעבדה – כל המעבדות על המסך, ומתחת לכל אחת הבדיקות שלה
+   ============================================================ */
+Object.assign(ui, { lKupa:'', lq:'', lPending:[], lDrag:null });
+const NO_LAB = '\u0000nolab';
+function labNames(){
+  if (!files.tests.loaded) return [];
+  const s = new Set(files.tests.rows.map(r=>norm(val('tests',r,'מעבדה'))).filter(Boolean));
+  ui.lPending.forEach(n=>s.add(n));
+  return [...s].sort((a,b)=>a.localeCompare(b,'he'));
+}
+function labRows(lab){
+  const q = normKey(ui.lq);
+  return files.tests.rows.filter(r=>{
+    const l = norm(val('tests',r,'מעבדה'));
+    if (lab===NO_LAB ? l : l!==lab) return false;
+    if (ui.lKupa && norm(val('tests',r,'קופת חולים'))!==ui.lKupa) return false;
+    if (q && !normKey(Object.values(r.data).join(' ')).includes(q)) return false;
+    return true;
+  }).sort(sortByPrint);
+}
+function labCardHtml(lab, i){
+  const isNo = lab===NO_LAB, rows = labRows(lab);
+  const total = isNo ? rows.length : files.tests.rows.filter(r=>norm(val('tests',r,'מעבדה'))===lab).length;
+  const filtering = ui.lKupa || ui.lq;
+  return `<div class="lcard ${isNo?'nolab':''}" data-lab="${i}" ondragover="labDragOver(event,this)" ondragleave="this.classList.remove('drop-on')" ondrop="labDrop(event,${i})">
+    <div class="lhead">
+      <h3 title="${isNo?'':esc(lab)}">${isNo?'⚠ ללא מעבדה':esc(lab)}</h3>
+      <span class="chip">${filtering && rows.length!==total ? `${rows.length} / ${total}` : rows.length}</span>
+      ${isNo?'':`<button class="btn btn-sm icon-btn btn-ghost" title="שינוי שם המעבדה בכל הבדיקות" onclick="renameLab(${i})">✎</button>`}
+    </div>
+    <div class="lbody">
+      ${rows.length ? rows.map(r=>{
+        const st = rowStatus(r), code = colorCode(val('tests',r,'צבע מבחנה')), iss = testIssues(r);
+        return `<div class="lrow ${st?'st-'+st:''}" draggable="true" ondragstart="labDragStart(event,${r.id})" ondragend="ui.lDrag=null" ondblclick="openEditor('tests',${r.id})">
+          <span class="swatch" style="background:${COLOR_HEX[code]||'#fff'};margin:0;${code?'':'border-style:dashed'}" title="${esc(COLOR_HE[code]||'צבע לא מזוהה')}"></span>
+          <span class="nm" title="${esc(val('tests',r,'שם בדיקה'))}">${iss.length?`<span class="warn-ic" title="${esc(iss.join('\n'))}">!</span>`:''}${esc(val('tests',r,'שם בדיקה'))||'<span style="color:var(--danger)">ללא שם</span>'}</span>
+          ${ui.lKupa ? '' : `<span class="kupa-tag">${esc(norm(val('tests',r,'קופת חולים'))||'—')}</span>`}
+          <span class="acts">
+            <button class="btn btn-sm icon-btn btn-ghost" title="עריכה" onclick="openEditor('tests',${r.id})">✎</button>
+            <button class="btn btn-sm icon-btn btn-ghost" title="מחיקה" onclick="deleteRow('tests',${r.id})">🗑</button>
+          </span>
+        </div>`;}).join('')
+      : `<div class="lempty">${filtering ? 'אין בדיקות לפי הסינון' : isNo ? 'כל הבדיקות משויכות למעבדה 👍' : 'המעבדה ריקה.<br>הוסף בדיקה חדשה או גרור לכאן בדיקה ממעבדה אחרת.'}</div>`}
+    </div>
+    ${isNo ? '' : `<div class="lfoot">
+      <button class="btn btn-sm btn-primary" onclick="addTestToLab(${i})">+ בדיקה חדשה</button>
+      ${!total && ui.lPending.includes(lab) ? `<span class="spacer"></span><button class="btn btn-sm btn-ghost" onclick="removePendingLab(${i})">הסר</button>` : ''}
+    </div>`}
+  </div>`;
+}
+let labCache = [];
+function renderLabs(){
+  const names = labNames();
+  const hasNo = files.tests.rows.some(r=>!norm(val('tests',r,'מעבדה')));
+  labCache = hasNo ? [NO_LAB, ...names] : names;
+  $('view').innerHTML = `
+    <section class="card">
+      <div class="panel-head">
+        <h2>בדיקות לפי מעבדה</h2>
+        <span class="chip">${names.length} מעבדות</span>
+        <span class="spacer"></span>
+        <button class="btn" onclick="newLab()">+ מעבדה חדשה</button>
+      </div>
+      <div class="filters">
+        <div class="search">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M21 21l-5-5m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="lq" class="input" placeholder="חיפוש בדיקה בכל המעבדות..." value="${esc(ui.lq)}" oninput="ui.lq=this.value;render()">
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="kchip ${!ui.lKupa?'on':''}" onclick="ui.lKupa='';render()">כל הקופות</button>
+          ${KUPOT.map(k=>`<button class="kchip ${ui.lKupa===k?'on':''}" onclick="ui.lKupa='${k}';render()">${k}</button>`).join('')}
+        </div>
+      </div>
+      <div class="lgrid" id="labGrid" data-ks>${labCache.map((l,i)=>labCardHtml(l,i)).join('') || '<div class="empty">אין עדיין מעבדות</div>'}</div>
+      <div class="foot-info">כדי להעביר בדיקה למעבדה אחרת – גרור אותה לכרטיס של המעבדה. לחיצה כפולה על בדיקה פותחת עריכה. השינויים נשמרים רק אחרי "שמור ב-GitHub".</div>
+    </section>`;
+}
+function addTestToLab(i){
+  const lab = labCache[i]; if (lab==null || lab===NO_LAB) return;
+  openEditor('tests', null, null, null, { 'מעבדה': lab, 'קופת חולים': ui.lKupa || 'כללית' });
+}
+function newLab(){
+  const name = (prompt('שם המעבדה החדשה:') || '').trim();
+  if (!name) return;
+  if (labNames().includes(name)){ toast(`המעבדה "${name}" כבר קיימת`, 'err'); return; }
+  ui.lPending.push(name); ui.lq = '';
+  render();
+  toast(`נוצרה "${name}". הוסף לה בדיקות או גרור אליה בדיקות קיימות.`);
+}
+function removePendingLab(i){ const lab = labCache[i]; ui.lPending = ui.lPending.filter(n=>n!==lab); render(); }
+function renameLab(i){
+  const old = labCache[i]; if (old==null || old===NO_LAB) return;
+  const rows = files.tests.rows.filter(r=>norm(val('tests',r,'מעבדה'))===old);
+  const nn = (prompt(`שם חדש למעבדה "${old}"\n(ישתנה ב-${rows.length} בדיקות, בכל הקופות):`, old) || '').trim();
+  if (!nn || nn===old) return;
+  if (labNames().includes(nn) && !confirm(`כבר קיימת מעבדה בשם "${nn}". לאחד את שתי המעבדות?`)) return;
+  rows.forEach(r=>gSetCell(r, 'מעבדה', nn));
+  ui.lPending = ui.lPending.filter(n=>n!==old);
+  if (!rows.length) ui.lPending.push(nn);
+  toast(`השם שונה ב-${rows.length} בדיקות (טיוטה).`); render();
+}
+function labDragStart(e, id){ ui.lDrag = id; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', String(id)); }catch(_){} }
+function labDragOver(e, el){ if (ui.lDrag==null) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drop-on'); }
+function labDrop(e, i){
+  e.preventDefault();
+  const id = ui.lDrag; ui.lDrag = null;
+  const lab = labCache[i]; const r = files.tests.rows.find(x=>x.id===id);
+  if (!r || lab==null) { render(); return; }
+  const to = lab===NO_LAB ? '' : lab, from = norm(val('tests',r,'מעבדה'));
+  if (to===from){ render(); return; }
+  gSetCell(r, 'מעבדה', to);
+  if (to) ui.lPending = ui.lPending.filter(n=>n!==to || false);
+  if (from && !files.tests.rows.some(x=>norm(val('tests',x,'מעבדה'))===from) && !ui.lPending.includes(from)) ui.lPending.push(from);
+  toast(`"${norm(val('tests',r,'שם בדיקה'))}" הועברה ל${to?'"'+to+'"':'"ללא מעבדה"'} (טיוטה).`);
+  render();
+}
+
+
+/* ---------- מחלקות (data/departments.csv) ---------- */
+let deptCampusCache = [];
+function addDeptIn(i){ const c = deptCampusCache[i]; if (c!=null) openEditor('depts', null, null, null, {'קמפוס': c}); }
+function renderDepts(){
+  const rows = files.depts.rows;
+  const campuses = deptCampusCache = [...new Set(rows.map(r=>norm(val('depts',r,'קמפוס'))).filter(Boolean))];
+  const allRoutines = new Set(uniq('tests','בדיקות רוטינה').map(([v])=>v));
+  const card = (c) => {
+    const list = rows.filter(r=>norm(val('depts',r,'קמפוס'))===c);
+    return `<div class="lcard">
+      <div class="lhead"><h3>${esc(c)}</h3><span class="chip">${list.length} מחלקות</span></div>
+      <div class="lbody" style="max-height:none">
+        ${list.map(r=>{
+          const st = rowStatus(r), rs = splitMulti(val('depts',r,'רוטינות'));
+          return `<div class="lrow ${st?'st-'+st:''}" style="align-items:flex-start" ondblclick="openEditor('depts',${r.id})">
+            <div style="flex:1;min-width:0">
+              <div class="nm">${esc(val('depts',r,'מחלקה'))}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+                ${rs.length ? rs.map(x=>`<span class="tagchip sm" ${allRoutines.has(x)?'':'style="color:var(--danger);border-color:#fecaca" title="אין בדיקות ברוטינה הזו – היא לא תוצג"'}>${esc(x)}</span>`).join('') : '<span class="meta">כל הרוטינות</span>'}
+              </div>
+            </div>
+            <span class="acts">
+              <button class="btn btn-sm icon-btn btn-ghost" title="עריכה" onclick="openEditor('depts',${r.id})">✎</button>
+              <button class="btn btn-sm icon-btn btn-ghost" title="מחיקה" onclick="deleteRow('depts',${r.id})">🗑</button>
+            </span>
+          </div>`;}).join('')}
+      </div>
+      <div class="lfoot"><button class="btn btn-sm btn-primary" onclick="addDeptIn(${campuses.indexOf(c)})">+ מחלקה ב${esc(c)}</button></div>
+    </div>`;
+  };
+  $('view').innerHTML = `
+    <section class="card">
+      <div class="panel-head">
+        <h2>מחלקות</h2>
+        <span class="chip">${rows.length} מחלקות · ${campuses.length} קמפוסים</span>
+        <span class="spacer"></span>
+        <button class="btn" onclick="openEditor('depts', null)">+ קמפוס / מחלקה חדשה</button>
+      </div>
+      <div class="note info" style="margin:12px 16px 0">לכל מחלקה אפשר לבחור את הרוטינות שלה – באתר, אחרי בחירת המחלקה, יוצגו רק הרוטינות האלה. מחלקה בלי רוטינות רואה את כל הרוטינות.<br>
+        את הרוטינות עצמן (והבדיקות שבהן) יוצרים בלשונית "רוטינות וקבוצות". מחלקה חדשה נוספת בסוף הרשימה; עדיף לא למחוק או לשנות סדר של מחלקות קיימות, כי מספרי הזמנה ישנים נשענים על הסדר.</div>
+      <div class="lgrid">${campuses.map(card).join('') || '<div class="empty">אין מחלקות</div>'}</div>
+    </section>`;
+}
+
 /* ---------- הודעות ---------- */
 function renderMessages(){
   const rows = files.messages.rows;
@@ -1394,7 +1628,7 @@ function deleteRow(file, id){
   if (i<0) return;
   const r = f.rows[i];
   const name = norm(Object.values(r.data)[0]) || 'השורה';
-  const extra = file==='tests' ? ` (${norm(val('tests',r,'קופת חולים'))})` : '';
+  const extra = file==='tests' ? ` (${norm(val('tests',r,'קופת חולים'))})` : file==='depts' ? ` – ${norm(val('depts',r,'מחלקה'))}` : '';
   if (!confirm(`למחוק את "${name}"${extra}?\nהמחיקה תיכנס לתוקף רק אחרי "שמור ב-GitHub".`)) return;
   if (r.orig) f.deleted++;
   f.rows.splice(i,1);
@@ -1413,7 +1647,7 @@ function nextPrintOrder(){
 /* ============================================================
    עורך (טופס)
    ============================================================ */
-function openEditor(file, id, prefill=null, afterId=null){
+function openEditor(file, id, prefill=null, afterId=null, defaults=null){
   const f = files[file];
   const row = id ? f.rows.find(r=>r.id===id) : null;
   let data = row ? { ...row.data } : (prefill ? { ...prefill } : {});
@@ -1422,11 +1656,12 @@ function openEditor(file, id, prefill=null, afterId=null){
     if (file==='tests'){ set('קופת חולים', ui.kupa || 'כללית'); if (ui.lab) set('מעבדה', ui.lab); set('כלל מבחנה','shared'); set('כמות מבחנות','1'); set('סדר הדפסה', nextPrintOrder()); }
     if (file==='messages') set('לפרסום?','כן');
     if (file==='final'){ set('פעיל','כן'); set('תאריך', new Date().toISOString().slice(0,10)); }
+    if (defaults) Object.entries(defaults).forEach(([n,v])=>set(n,v));
   }
   if (prefill && file==='tests'){ const h=hdr('tests','סדר הדפסה'); if(h) data[h]=nextPrintOrder(); }
   editing = { file, id: row ? row.id : null, afterId };
 
-  $('edTitle').textContent = row ? `עריכת ${file==='tests'?'בדיקה':file==='messages'?'הודעה':'מסך סיום'}` : prefill ? 'שכפול בדיקה' : `${file==='tests'?'בדיקה חדשה':file==='messages'?'הודעה חדשה':'תמונת סיום חדשה'}`;
+  $('edTitle').textContent = row ? `עריכת ${file==='tests'?'בדיקה':file==='messages'?'הודעה':file==='depts'?'מחלקה':'מסך סיום'}` : prefill ? 'שכפול בדיקה' : `${file==='tests'?'בדיקה חדשה':file==='messages'?'הודעה חדשה':file==='depts'?'מחלקה חדשה':'תמונת סיום חדשה'}`;
   $('edSub').textContent = prefill ? 'נוצרת שורה חדשה על בסיס הקיימת – שנה לפחות את הקופה או השם' : (row ? (norm(Object.values(row.data)[0])) : '');
 
   const defs = FIELD_DEFS[file];
@@ -1467,8 +1702,8 @@ function fieldHtml(file, h, d, v){
     const cur = opts.some(o=>o[0]===norm(v)) ? norm(v) : v;
     input = `<select ${common} class="select">${d.req?'':`<option value="">${norm(h)==='כלל מבחנה'?'— ריק (נחשב משותפת) —':'— ללא —'}</option>`}${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===cur?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
   } else if (d.type==='multi'){
-    const vals = uniq(file, norm(h));
-    input = `<div class="stack" data-multi="${id}" data-col="${esc(norm(h))}" style="display:flex;flex-direction:column;gap:8px">
+    const vals = d.src ? uniq(d.src[0], d.src[1]) : uniq(file, norm(h));
+    input = `<div class="stack" data-multi="${id}" data-col="${esc(d.src ? d.src[1] : norm(h))}" style="display:flex;flex-direction:column;gap:8px">
       <input type="hidden" ${common} value="${esc(joinMulti(splitMulti(v)))}">
       <div class="multi-chips" id="${id}_chips"></div>
       <div class="multi-add">
@@ -1636,10 +1871,14 @@ function saveEditor(){
     const dup = f.rows.find(r=> r.id!==id && norm(val('tests',r,'שם בדיקה')).toLowerCase()===nm.toLowerCase() && norm(val('tests',r,'קופת חולים'))===kp);
     if (dup && !confirm(`כבר קיימת בדיקה "${nm}" בקופה ${kp}. לשמור בכל זאת?`)) return;
   }
+  if (file==='depts'){
+    const c = norm(data[hdr('depts','קמפוס')]), dn = norm(data[hdr('depts','מחלקה')]);
+    if (f.rows.some(r=>r.id!==id && norm(val('depts',r,'קמפוס'))===c && norm(val('depts',r,'מחלקה'))===dn)){ toast(`המחלקה "${dn}" כבר קיימת בקמפוס ${c}`, 'err'); return; }
+  }
   if (id){
     const r = f.rows.find(x=>x.id===id);
     // שומרים את הערכים המקוריים אם לא השתנו בפועל (למשל רווח בסוף), כדי לא לסמן "נערך" סתם
-    Object.keys(data).forEach(h=>{ if (norm(data[h])===norm(r.data[h]) && !(defs[norm(h)]?.type==='textarea')) data[h] = r.data[h]; });
+    Object.keys(data).forEach(h=>{ if (norm(data[h])===norm(r.data[h])) data[h] = r.data[h]; });
     if (JSON.stringify(data) !== JSON.stringify(r.data)) r.data = data;
   } else {
     const row = { id: nextId++, data, orig:null };
@@ -1732,7 +1971,7 @@ function openSettings(){
 function readSettings(){
   cfg.owner = $('s_owner').value.trim(); cfg.repo = $('s_repo').value.trim(); cfg.branch = $('s_branch').value.trim() || 'main';
   cfg.imagesDir = $('s_images').value.trim().replace(/^\/|\/$/g,'') || 'images'; cfg.token = $('s_token').value.trim();
-  cfg.paths = { tests:$('s_p_tests').value.trim()||'data/tests.csv', messages:$('s_p_messages').value.trim()||'data/messages.csv', final:$('s_p_final').value.trim()||'data/final-slide.csv', colors:cfg.paths.colors||'data/group-colors.csv' };
+  cfg.paths = { tests:$('s_p_tests').value.trim()||'data/tests.csv', messages:$('s_p_messages').value.trim()||'data/messages.csv', final:$('s_p_final').value.trim()||'data/final-slide.csv', colors:cfg.paths.colors||'data/group-colors.csv', depts:cfg.paths.depts||'data/departments.csv' };
 }
 async function testConnection(){
   readSettings();

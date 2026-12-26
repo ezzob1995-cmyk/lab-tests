@@ -1072,9 +1072,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     /**********************
      *  קבועים + מצב
      **********************/
-    const CAMPUSES = ['כפר שאול', 'איתנים'];
+    // ברירת מחדל בלבד – הרשימה בפועל נטענת מ-data/departments.csv (נערך מעמוד הניהול, לשונית "מחלקות")
+    let CAMPUSES = ['כפר שאול', 'איתנים'];
 
-    const DEPTS_BY_CAMPUS = {
+    // רוטינות לכל מחלקה: "קמפוס|מחלקה" -> [שמות רוטינות]. מחלקה בלי רוטינות רואה את כל הרוטינות.
+    let DEPT_ROUTINES = {};
+
+    let DEPTS_BY_CAMPUS = {
       'כפר שאול': ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'סוטריה'],
       'איתנים': ['א', 'נשים', 'המשך', 'משפטית', 'ילדים ונוער', 'ילדים אוטסטים']
     };
@@ -1163,7 +1167,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       routineFilter: '',
       typeFilter: '',
       colorFilter: '',
-      catalogViewMode: 'list',
+      catalogViewMode: (() => { try { const v = localStorage.getItem('labtests_catalog_view'); return ['list','grid','labs'].includes(v) ? v : 'list'; } catch (e) { return 'list'; } })(),
       showFilters: true,
       meta: { routines: [], testTypes: [], importantMessages: [], importantMessagesStatus: 'idle', importantMessagesError: '', finalSlide: null, finalSlideStatus: 'idle', finalSlideError: '' },
       selectedTests: [],
@@ -1295,7 +1299,8 @@ window.setColorFilter = (val) => {
 };
 
 window.setCatalogViewMode = (mode) => {
-  state.catalogViewMode = mode === 'grid' ? 'grid' : 'list';
+  state.catalogViewMode = ['grid','labs'].includes(mode) ? mode : 'list';
+  try { localStorage.setItem('labtests_catalog_view', state.catalogViewMode); } catch (e) {}
   renderApp();
 };
 
@@ -2046,6 +2051,30 @@ window.setCatalogViewMode = (mode) => {
         }
       } catch (e) { /* אופציונלי - בלי צבעים פשוט נשאר העיצוב הרגיל */ }
     };
+
+    // ===== מחלקות: נטען מ-data/departments.csv (עמודות: קמפוס, מחלקה, רוטינות) =====
+    const CSV_DEPARTMENTS_PATH = 'data/departments.csv';
+    const loadDepartments = async () => {
+      try {
+        const res = await fetch(`${CSV_DEPARTMENTS_PATH}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const objs = csvRowsToObjects(parseCSV(stripBOM(await res.text())));
+        const campuses = [], byCampus = {}, routines = {};
+        objs.forEach(o => {
+          const c = norm(o['קמפוס']), d = norm(o['מחלקה']);
+          if (!c || !d) return;
+          if (!byCampus[c]) { byCampus[c] = []; campuses.push(c); }
+          if (!byCampus[c].includes(d)) byCampus[c].push(d);
+          const r = String(o['רוטינות'] || '').split(/\s*[;|,\n]\s*/).map(norm).filter(Boolean);
+          if (r.length) routines[`${c}|${d}`] = r;
+        });
+        if (!campuses.length) return; // קובץ ריק – נשארים עם ברירת המחדל
+        CAMPUSES = campuses; DEPTS_BY_CAMPUS = byCampus; DEPT_ROUTINES = routines;
+        if (state.selectedCampus && !CAMPUSES.includes(state.selectedCampus)) { state.selectedCampus = ''; state.selectedDept = ''; }
+        if (state.selectedDept && !(DEPTS_BY_CAMPUS[state.selectedCampus] || []).includes(state.selectedDept)) state.selectedDept = '';
+      } catch (e) { /* אופציונלי – בלי הקובץ משתמשים ברשימה שבקוד */ }
+    };
+    const deptRoutineList = () => DEPT_ROUTINES[`${state.selectedCampus}|${state.selectedDept}`] || null;
 
     // ===== כפתורי רוטינה / סוג בדיקה בצבע שנבחר בעמוד הניהול =====
     const getGroupColor = (kind, name) => {
@@ -3144,9 +3173,15 @@ const renderUnifiedStep1to3 = () => {
     return Array.from(values).sort((a,b) => a.localeCompare(b));
   };
 
-  const routineOptions = (state.meta && state.meta.routines && state.meta.routines.length)
+  let routineOptions = (state.meta && state.meta.routines && state.meta.routines.length)
     ? state.meta.routines
     : getUniqueValues('routine_raw');
+  // אם הוגדרו רוטינות למחלקה שנבחרה – מציגים רק אותן
+  const deptRoutines = deptRoutineList();
+  if (deptRoutines) {
+    const allowed = new Set(deptRoutines.map(x => norm(x)));
+    routineOptions = routineOptions.filter(r => allowed.has(norm(r)));
+  }
 
   const typeOptions = (state.meta && state.meta.testTypes && state.meta.testTypes.length)
     ? state.meta.testTypes
@@ -3470,6 +3505,77 @@ const renderUnifiedStep1to3 = () => {
     `;
   };
 
+
+  // ===== תצוגה לפי מעבדה: כל המעבדות על המסך, ומתחת לכל אחת הבדיקות שלה =====
+  const renderLabRow = (test) => {
+    const isSelected = state.selectedTests.some(t => t.id === test.id);
+    const colorCode = test.tube_color || 'other';
+    const tubeClass = getTubeClass(colorCode);
+    return `
+      <div class="relative flex items-center gap-2 pr-4 pl-2 py-2 transition-colors ${isSelected ? 'bg-teal-50/60' : 'hover:bg-slate-50'}">
+        <span class="absolute inset-y-0 right-0 w-1 bg-${tubeClass}"></span>
+        <div class="min-w-0 flex-1 text-right cursor-pointer" onclick="toggleTest(${test.id})">
+          <div class="text-sm font-black text-slate-900 truncate">${escapeHtml(test.name)}</div>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-500 font-bold">
+            <span class="w-2 h-2 rounded-full bg-${tubeClass} border border-black/5 shrink-0"></span>
+            ${escapeHtml(getColorName(colorCode))}
+          </div>
+        </div>
+        <button title="צפייה" onclick="event.stopPropagation(); openTestModal(${test.id});"
+          class="w-8 h-8 shrink-0 rounded-xl border border-slate-200 bg-white hover:bg-primary/5 hover:border-primary/30 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+          </svg>
+        </button>
+        <button title="${isSelected ? 'הסר מהסל' : 'הוסף לסל'}" onclick="event.stopPropagation(); toggleTest(${test.id});"
+          class="w-8 h-8 shrink-0 rounded-full border transition-all flex items-center justify-center ${
+            isSelected ? 'bg-teal-600 border-teal-600 text-white shadow-md shadow-teal-200' : 'bg-white border-slate-200 text-primary hover:bg-primary/5 hover:border-primary/30'
+          }">
+          ${isSelected
+            ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>'
+            : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 5v14m7-7H5"></path></svg>'}
+        </button>
+      </div>
+    `;
+  };
+
+  const renderLabsView = (tests) => {
+    const groups = new Map();
+    tests.forEach(t => {
+      const lab = norm(t.lab);
+      if (!groups.has(lab)) groups.set(lab, []);
+      groups.get(lab).push(t);
+    });
+    const labs = Array.from(groups.keys()).sort((a, b) => {
+      if (!a) return 1; if (!b) return -1;
+      return a.localeCompare(b, 'he');
+    });
+    return `
+      <div class="p-3 sm:p-4 grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 items-start">
+        ${labs.map(lab => {
+          const list = groups.get(lab);
+          const nSel = list.filter(t => state.selectedTests.some(s => s.id === t.id)).length;
+          return `
+            <div class="bg-white rounded-2xl border ${nSel ? 'border-teal-200' : 'border-slate-200'} shadow-sm overflow-hidden">
+              <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-100 ${lab ? 'bg-slate-50/80' : 'bg-amber-50'}">
+                <div class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v6l-4.5 9A2 2 0 006.3 21h11.4a2 2 0 001.8-3L15 9V3M9 3h6M9 14h6"/></svg>
+                </div>
+                <div class="flex-1 min-w-0 text-right text-base font-black text-slate-800 truncate">${lab ? escapeHtml(lab) : 'ללא מעבדה'}</div>
+                ${nSel ? `<span class="text-[11px] font-black text-white bg-teal-600 rounded-full px-2.5 py-1">${nSel} נבחרו</span>` : ''}
+                <span class="text-[11px] font-black text-slate-500 bg-white border border-slate-200 rounded-full px-2.5 py-1">${list.length}</span>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${list.map(renderLabRow).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  };
+
   const renderFilterPanel = () => `
     <div class="bg-white/85 backdrop-blur-md rounded-3xl border border-slate-200 shadow-sm p-4">
       <div class="flex flex-col gap-3">
@@ -3496,7 +3602,7 @@ const renderUnifiedStep1to3 = () => {
           <div class="inline-flex items-center rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
             <button onclick="setCatalogViewMode('list')" title="תצוגת רשימה"
               class="w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-                state.catalogViewMode !== 'grid' ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
+                state.catalogViewMode === 'list' ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
               }">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
@@ -3509,6 +3615,15 @@ const renderUnifiedStep1to3 = () => {
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/>
               </svg>
+            </button>
+            <button onclick="setCatalogViewMode('labs')" title="תצוגה לפי מעבדה – כל המעבדות והבדיקות שלהן"
+              class="h-9 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-black transition-all ${
+                state.catalogViewMode === 'labs' ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
+              }">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v6l-4.5 9A2 2 0 006.3 21h11.4a2 2 0 001.8-3L15 9V3M9 3h6M9 14h6"/>
+              </svg>
+              לפי מעבדה
             </button>
           </div>
 
@@ -3609,7 +3724,7 @@ ${(state.routineFilter || state.typeFilter) ? `
                 <div class="text-lg font-black text-slate-800 mb-2">לא נמצאו בדיקות</div>
                 <div class="text-sm text-slate-500 font-bold">נסה חיפוש אחר או שנה סינון מעבדה.</div>
               </div>
-            ` : state.catalogViewMode === 'grid' ? `
+            ` : state.catalogViewMode === 'labs' ? renderLabsView(filtered) : state.catalogViewMode === 'grid' ? `
               <div class="p-4 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                 ${filtered.map(renderGridCard).join('')}
               </div>
@@ -4910,6 +5025,7 @@ document.getElementById('btn-save-airtable').addEventListener('click', () => {
 
       state.homeLoading = true;
       renderApp();
+      await loadDepartments();
 
       // מקור ראשי החדש ביותר: קובץ CSV שיושב ישירות בריפו - הכי פשוט לעריכה ישירה ב-GitHub.
       try {
